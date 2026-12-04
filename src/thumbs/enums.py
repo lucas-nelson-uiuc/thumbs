@@ -1,0 +1,26 @@
+from enum import Enum
+
+class Table(Enum):
+    MESSAGE = "message"
+    HANDLE = "handle"
+    CHAT = "chat"
+    ATTACHMENT = "attachment"
+
+class Message(Enum):
+    MESSAGE = 0
+    REACT_LOVE = 2000
+    REACT_LIKE = 2001
+    REACT_DISLIKE = 2002
+    REACT_LAUGH = 2003
+    REACT_EMPHASIZE = 2004
+    REACT_QUESTION = 2005
+    REACT_EMOJI = 2006
+    REACT_STICKER = 2007
+    REMOVE_LOVE = 3000
+    REMOVE_LIKE = 3001
+    REMOVE_DISLIKE = 3002
+    REMOVE_LAUGH = 3003
+    REMOVE_EMPHASIZE = 3004
+    REMOVE_QUESTION = 3005
+    REMOVE_EMOJI = 3006
+    REMOVE_STICKER = 3007
