@@ -9,70 +9,43 @@ def _():
     import polars as pl
     import marimo as mo
 
-    from thumbs.connect import connect
-    from thumbs.constants import DEFAULT_DATABASE
-    from thumbs.enums import Message
+    from thumbs.db import connect
+    from thumbs.db.message import transform_message
+    from thumbs.enums import Message, Table
 
-    return DEFAULT_DATABASE, Message, connect, pl
-
-
-@app.cell
-def _(connect):
-    data = connect()
+    return connect, pl, transform_message
 
 
 @app.cell
-def _(DEFAULT_DATABASE, pl):
-    tables = pl.read_database_uri(
-        "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
-        f"sqlite://{DEFAULT_DATABASE}",
-    )
-
-    with pl.Config(set_tbl_rows=50, set_fmt_str_lengths=120):
-        print(tables)
-
-
-@app.cell
-def _(DEFAULT_DATABASE, Message, pl):
-    from thumbs.decode import decode_body
-
-    def convert_epoch_ms(column: str):
-        return (
-            (
-                pl.when(pl.col(column) > 0)
-                .then(
-                    (pl.col(column) // 1_000_000 + 978_307_200_000).cast(
-                        pl.Datetime("ms")
-                    )
-                )
-                .otherwise(None)
-            )
-            .dt.replace_time_zone("UTC")
-            .dt.convert_time_zone("America/Chicago")
+def _(connect, pl):
+    (
+        connect(
+            table="record",
+            exclude=(
+                "ZCREATIONDATE",
+                "ZMODIFICATIONDATE",
+                "ZLASTSYNCDATE",
+                "ZBIRTHDAY",
+            ),
+        ).select(
+            "Z_PK",
+            "Z_ENT",
+            "ZNAME",
+            "ZFIRSTNAME",
+            "ZLASTNAME",
+            "ZORGANIZATION",
         )
-
-    handle = pl.read_database_uri(
-        f"SELECT * FROM handle",
-        f"sqlite://{DEFAULT_DATABASE}",
-    ).unique(subset="id")
-    message = pl.read_database_uri(
-        f"SELECT * FROM message",
-        f"sqlite://{DEFAULT_DATABASE}",
-    ).with_columns(
-        pl.col("attributedBody").map_elements(
-            decode_body, return_dtype=pl.String
-        ),
-        convert_epoch_ms("date"),
-        convert_epoch_ms("date_read"),
-        convert_epoch_ms("date_delivered"),
-        (
-            pl.col("associated_message_type").replace_strict(
-                {v.value: k for k, v in Message._member_map_.items()},
-                default="other",
-                return_dtype=pl.String,
-            )
-        ),
+        .filter(pl.col("ZFIRSTNAME").is_not_null() & pl.col("ZLASTNAME").is_not_null())
     )
+    # connect(table="phone_number")
+
+
+@app.cell
+def _(connect, transform_message):
+    message = connect(
+        database="chat", table="message", transform=transform_message
+    )
+    handle = connect(database="chat", table="handle")
     return handle, message
 
 
@@ -86,7 +59,7 @@ def _(handle, message, pl):
     ).select(
         pl.col("handle_id"),
         pl.col("id"),
-        pl.col("attributedBody"),
+        pl.col("text"),
         pl.col("date"),
         pl.col("date_read"),
         pl.col("date_delivered"),
@@ -110,23 +83,19 @@ def _(pl, result):
 
     NAMES = (
         "Spencer",
-        "Maddy",
-        "Maddie",
-        "Katie",
-        "Kailey",
-        "Kogen",
-        "Matt",
+        "Cam",
+        "Ryley",
+        "Jake",
+        "Alek",
     )
 
     (
-        result.filter(pl.col("date").dt.year() == 2026)
-        .filter(pl.col("id").str.contains("6308535241"))
-        .filter(pl.col("associated_message_type") == "MESSAGE")
+        result.filter(pl.col("associated_message_type") == "MESSAGE")
         .with_columns(
             name=pl.lit(NAMES),
             n=pl.concat_list(
                 [
-                    pl.col("attributedBody").str.count_matches(
+                    pl.col("text").str.count_matches(
                         rf"(?i)\b{re.escape(n)}\b"
                     )
                     for n in NAMES
@@ -200,25 +169,27 @@ def _(compare_dates, pl):
         .with_columns(
             diff=(pl.col("Me").cast(pl.Int64) - pl.col("Other").cast(pl.Int64))
         )
-        .filter(
-            (pl.col("diff") == pl.col("diff").max())
-            | (pl.col("diff") == pl.col("diff").min())
-        )
+        # .filter(
+        #     (pl.col("diff") == pl.col("diff").max())
+        #     | (pl.col("diff") == pl.col("diff").min())
+        # )
+        .sort("date")
     )
 
 
 @app.cell
-def _(pl, result):
-    import datetime
-
-    result.filter(pl.col("id").str.contains("6308535241")).filter(
-        pl.col("date").dt.date() == datetime.date(2026, 9, 30)
-    ).sort("date")
+def _():
+    return
 
 
 @app.cell
 def _(pl, result):
-    result.filter(pl.col("attributedBody") == pl.lit("You fuck with lamb?"))
+    (
+        result.filter(pl.col("is_from_me").cast(pl.Boolean))
+        .group_by("associated_message_type")
+        .len()
+        .sort("len", descending=True)
+    )
 
 
 if __name__ == "__main__":

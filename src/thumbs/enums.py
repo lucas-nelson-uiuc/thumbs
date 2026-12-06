@@ -1,10 +1,64 @@
 from enum import Enum
+from pathlib import Path
+
+
+class Database(Enum):
+    CHAT = Path.home() / "Library" / "Messages" / "chat.db"
+    # CONTACTS = Path.home() / "Library" / "Application Support" / "AddressBook" / "AddressBook-v22.abcddb"
+    CONTACTS = Path.home() / "Library" / "Application Support" / "AddressBook" / "Sources" / "A7FECC18-026E-4FD7-B08A-F2D534F4AF1E" / "AddressBook-v22.abcddb"
+
 
 class Table(Enum):
-    MESSAGE = "message"
-    HANDLE = "handle"
-    CHAT = "chat"
-    ATTACHMENT = "attachment"
+    """Each member is (sqlite table name, owning database)."""
+
+    def __init__(self, table: str, database: Database):
+        self.table = table
+        self.database = database
+
+    # --- chat.db ---
+    MESSAGE = ("message", Database.CHAT)
+    HANDLE = ("handle", Database.CHAT)
+    CHAT = ("chat", Database.CHAT)
+    ATTACHMENT = ("attachment", Database.CHAT)
+    CHAT_MESSAGE_JOIN = ("chat_message_join", Database.CHAT)
+    CHAT_HANDLE_JOIN = ("chat_handle_join", Database.CHAT)
+    MESSAGE_ATTACHMENT_JOIN = ("message_attachment_join", Database.CHAT)
+    DELETED_MESSAGES = ("deleted_messages", Database.CHAT)
+    SYNC_DELETED_MESSAGES = ("sync_deleted_messages", Database.CHAT)
+    SYNC_DELETED_CHATS = ("sync_deleted_chats", Database.CHAT)
+    SYNC_DELETED_ATTACHMENTS = ("sync_deleted_attachments", Database.CHAT)
+    KVTABLE = ("kvtable", Database.CHAT)
+
+    # --- AddressBook ---
+    RECORD = ("ZABCDRECORD", Database.CONTACTS)
+    PHONE_NUMBER = ("ZABCDPHONENUMBER", Database.CONTACTS)
+    EMAIL_ADDRESS = ("ZABCDEMAILADDRESS", Database.CONTACTS)
+    MESSAGING_ADDRESS = ("ZABCDMESSAGINGADDRESS", Database.CONTACTS)
+    POSTAL_ADDRESS = ("ZABCDPOSTALADDRESS", Database.CONTACTS)
+    URL_ADDRESS = ("ZABCDURLADDRESS", Database.CONTACTS)
+    SOCIAL_PROFILE = ("ZABCDSOCIALPROFILE", Database.CONTACTS)
+    RELATED_NAME = ("ZABCDRELATEDNAME", Database.CONTACTS)
+    CONTACT_DATE = ("ZABCDCONTACTDATE", Database.CONTACTS)
+    NOTE = ("ZABCDNOTE", Database.CONTACTS)
+    LIKENESS = ("ZABCDLIKENESS", Database.CONTACTS)
+    SERVICE = ("ZABCDSERVICE", Database.CONTACTS)
+    CUSTOM_PROPERTY = ("ZABCDCUSTOMPROPERTY", Database.CONTACTS)
+    CUSTOM_PROPERTY_VALUE = ("ZABCDCUSTOMPROPERTYVALUE", Database.CONTACTS)
+    DATE_COMPONENTS = ("ZABCDDATECOMPONENTS", Database.CONTACTS)
+    CONTACT_INDEX = ("ZABCDCONTACTINDEX", Database.CONTACTS)
+    DISTRIBUTION_LIST_CONFIG = ("ZABCDDISTRIBUTIONLISTCONFIG", Database.CONTACTS)
+    DELETED_RECORD_LOG = ("ZABCDDELETEDRECORDLOG", Database.CONTACTS)
+    UNIFIED_CONTACT_INFO = ("ZCNCDUNIFIEDCONTACTINFO", Database.CONTACTS)
+    ADDRESSING_GRAMMAR = ("ZABCDADDRESSINGGRAMMAR", Database.CONTACTS)
+    ALERT_TONE = ("ZABCDALERTTONE", Database.CONTACTS)
+    CALENDAR_URI = ("ZABCDCALENDARURI", Database.CONTACTS)
+    REMOTE_LOCATION = ("ZABCDREMOTELOCATION", Database.CONTACTS)
+    UNKNOWN_PROPERTY = ("ZABCDUNKNOWNPROPERTY", Database.CONTACTS)
+
+
+# Convenience: tables grouped by database
+Database.tables = property(lambda self: [t for t in Table if t.database is self])
+
 
 class Message(Enum):
     MESSAGE = 0

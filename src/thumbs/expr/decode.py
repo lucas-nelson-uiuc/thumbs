@@ -9,10 +9,10 @@ def decode_body(blob: bytes | None) -> str | None:
         return None
     pos = j + 1
     b0 = blob[pos]
-    if b0 == 0x81:    # 2-byte little-endian length
-        n, start = int.from_bytes(blob[pos + 1:pos + 3], "little"), pos + 3
+    if b0 == 0x81:  # 2-byte little-endian length
+        n, start = int.from_bytes(blob[pos + 1 : pos + 3], "little"), pos + 3
     elif b0 == 0x82:  # 4-byte little-endian length
-        n, start = int.from_bytes(blob[pos + 1:pos + 5], "little"), pos + 5
-    else:             # 1-byte length
+        n, start = int.from_bytes(blob[pos + 1 : pos + 5], "little"), pos + 5
+    else:  # 1-byte length
         n, start = b0, pos + 1
-    return blob[start:start + n].decode("utf-8", errors="replace")
+    return blob[start : start + n].decode("utf-8", errors="replace")
