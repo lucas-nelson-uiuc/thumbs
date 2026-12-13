@@ -4,8 +4,15 @@ from pathlib import Path
 
 class Database(Enum):
     CHAT = Path.home() / "Library" / "Messages" / "chat.db"
-    # CONTACTS = Path.home() / "Library" / "Application Support" / "AddressBook" / "AddressBook-v22.abcddb"
-    CONTACTS = Path.home() / "Library" / "Application Support" / "AddressBook" / "Sources" / "A7FECC18-026E-4FD7-B08A-F2D534F4AF1E" / "AddressBook-v22.abcddb"
+    CONTACTS = (
+        Path.home()
+        / "Library"
+        / "Application Support"
+        / "AddressBook"
+        / "Sources"
+        / "A7FECC18-026E-4FD7-B08A-F2D534F4AF1E"
+        / "AddressBook-v22.abcddb"
+    )
 
 
 class Table(Enum):

@@ -1,3 +1,3 @@
-from thumbs.db.connect import connect
+from thumbs.db.load import load_messages
 
-__all__ = ["connect"]
+__all__ = ["load_messages"]

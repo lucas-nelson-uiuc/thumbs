@@ -6,190 +6,99 @@ app = marimo.App(width="full")
 
 @app.cell
 def _():
-    import polars as pl
-    import marimo as mo
+    import altair as alt
 
-    from thumbs.db import connect
-    from thumbs.db.message import transform_message
-    from thumbs.enums import Message, Table
-
-    return connect, pl, transform_message
-
-
-@app.cell
-def _(connect, pl):
-    (
-        connect(
-            table="record",
-            exclude=(
-                "ZCREATIONDATE",
-                "ZMODIFICATIONDATE",
-                "ZLASTSYNCDATE",
-                "ZBIRTHDAY",
-            ),
-        ).select(
-            "Z_PK",
-            "Z_ENT",
-            "ZNAME",
-            "ZFIRSTNAME",
-            "ZLASTNAME",
-            "ZORGANIZATION",
-        )
-        .filter(pl.col("ZFIRSTNAME").is_not_null() & pl.col("ZLASTNAME").is_not_null())
+    from thumbs import load_messages
+    from thumbs.analysis import (
+        count_by,
+        daily_counts,
+        reaction_counts,
+        scoreboard,
+        unmatched_summary,
     )
-    # connect(table="phone_number")
+    from thumbs.frame import filter_contact, filter_dates
+    from thumbs.frame.filter import drop_reactions
+    from thumbs.plot import plot_by, plot_timeline
 
-
-@app.cell
-def _(connect, transform_message):
-    message = connect(
-        database="chat", table="message", transform=transform_message
-    )
-    handle = connect(database="chat", table="handle")
-    return handle, message
-
-
-@app.cell
-def _(handle, message, pl):
-    result = message.join(
-        handle,
-        left_on=pl.col("handle_id"),
-        right_on=pl.col("ROWID"),
-        how="left",
-    ).select(
-        pl.col("handle_id"),
-        pl.col("id"),
-        pl.col("text"),
-        pl.col("date"),
-        pl.col("date_read"),
-        pl.col("date_delivered"),
-        pl.col("is_from_me"),
-        pl.col("is_read"),
-        pl.col("is_sent"),
-        pl.col("was_delivered_quietly"),
-        pl.col("date_retracted"),
-        pl.col("date_edited"),
-        pl.col("was_detonated"),
-        pl.col("part_count"),
-        pl.col("associated_message_type"),
-    )
-    result
-    return (result,)
-
-
-@app.cell
-def _(pl, result):
-    import re
-
-    NAMES = (
-        "Spencer",
-        "Cam",
-        "Ryley",
-        "Jake",
-        "Alek",
-    )
-
-    (
-        result.filter(pl.col("associated_message_type") == "MESSAGE")
-        .with_columns(
-            name=pl.lit(NAMES),
-            n=pl.concat_list(
-                [
-                    pl.col("text").str.count_matches(
-                        rf"(?i)\b{re.escape(n)}\b"
-                    )
-                    for n in NAMES
-                ]
-            ),
-        )
-        .explode(["name", "n"])
-        .group_by("name")
-        .agg(count=pl.col("n").sum())
-        .sort("count", descending=True)
-    )
-
-
-@app.cell
-def _(pl, result):
-    def compare_message_type(compare_to: str):
-        return (
-            result.filter(pl.col("id").str.contains(compare_to))
-            .group_by(
-                pl.when(pl.col("is_from_me") == 1)
-                .then(pl.lit("Me"))
-                .otherwise(pl.lit("Other"))
-                .alias("is_from_me"),
-                "associated_message_type",
-            )
-            .len()
-            .pivot(
-                on="is_from_me",
-                index="associated_message_type",
-                values="len",
-            )
-            .sort("associated_message_type")
-        )
-
-    compare_message_type(compare_to="6308535241")
-
-
-@app.cell
-def _(pl, result):
-    def compare_dates(compare_to: str):
-        return (
-            result.filter(pl.col("id").str.contains(compare_to))
-            .group_by(
-                pl.when(pl.col("is_from_me") == 1)
-                .then(pl.lit("Me"))
-                .otherwise(pl.lit("Other"))
-                .alias("is_from_me"),
-                pl.col("date").dt.date(),
-            )
-            .len()
-        )
-
-    def plot_history(compare_to: str):
-        data = compare_dates(compare_to=compare_to)
-        return (
-            data.sort("date").plot.point(x="date", y="len", color="is_from_me")
-            # .bar(x="date", y="len", color="is_from_me")
-            # .line(x="date", y="len", color="is_from_me")
-        )
-
-    plot_history(compare_to="6308535241")
-    return (compare_dates,)
-
-
-@app.cell
-def _(compare_dates, pl):
-    (
-        compare_dates(compare_to="6308535241")
-        .pivot(on="is_from_me", index="date", values="len")
-        .fill_null(0)
-        .with_columns(
-            diff=(pl.col("Me").cast(pl.Int64) - pl.col("Other").cast(pl.Int64))
-        )
-        # .filter(
-        #     (pl.col("diff") == pl.col("diff").max())
-        #     | (pl.col("diff") == pl.col("diff").min())
-        # )
-        .sort("date")
+    alt.data_transformers.disable_max_rows()
+    return (
+        count_by,
+        daily_counts,
+        drop_reactions,
+        filter_contact,
+        load_messages,
+        plot_by,
+        plot_timeline,
+        reaction_counts,
+        scoreboard,
+        unmatched_summary,
     )
 
 
 @app.cell
 def _():
-    return
+    TIMEZONE = "America/Chicago"
+    HANDLE = "6308535241"
+    return HANDLE, TIMEZONE
 
 
 @app.cell
-def _(pl, result):
-    (
-        result.filter(pl.col("is_from_me").cast(pl.Boolean))
-        .group_by("associated_message_type")
-        .len()
-        .sort("len", descending=True)
-    )
+def _(TIMEZONE, load_messages):
+    messages = load_messages(timezone=TIMEZONE)
+    return (messages,)
+
+
+@app.cell
+def _(messages, scoreboard):
+    scoreboard(messages, compare=True, include_reactions=False, top=20)
+
+
+@app.cell
+def _(messages, unmatched_summary):
+    unmatched_summary(messages)
+
+
+@app.cell
+def _(HANDLE, drop_reactions, filter_contact, messages):
+    contact_all = filter_contact(messages, handle=HANDLE)
+    contact = drop_reactions(contact_all)
+    contact
+    return contact, contact_all
+
+
+@app.cell
+def _(contact, plot_by):
+    plot_by(contact, "hour", color="sender")
+
+
+@app.cell
+def _(contact, plot_by):
+    plot_by(contact, "year", "month", color="sender")
+
+
+@app.cell
+def _(contact, plot_by):
+    plot_by(contact, "weekday", color="sender")
+
+
+@app.cell
+def _(contact, plot_timeline):
+    plot_timeline(contact)
+
+
+@app.cell
+def _(contact, daily_counts):
+    daily_counts(contact, wide=True)
+
+
+@app.cell
+def _(contact_all, reaction_counts):
+    reaction_counts(contact_all, reactions_only=True)
+
+
+@app.cell
+def _(count_by, messages):
+    count_by(messages, "chat_name", from_me=True).head(10)
 
 
 if __name__ == "__main__":
