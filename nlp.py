@@ -56,7 +56,7 @@ def _(data):
     from thumbs.nlp.process import fetch_words
     from thumbs.frame.join import remove_stopwords
     from thumbs.frame.text import replace_patterns
-    from thumbs.nlp.something import get_words, get_phrases
+    from thumbs.nlp.words import get_words, get_phrases
 
     words = (
         data.pipe(replace_patterns)
