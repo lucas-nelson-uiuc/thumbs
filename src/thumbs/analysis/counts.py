@@ -9,6 +9,6 @@ def count_by(
         messages = messages.filter(pl.col("is_from_me") == from_me)
     return (
         messages.group_by(*columns)
-        .len()
-        .sort("len", *columns, descending=[True, *[False] * len(columns)])
+        .agg(pl.len().alias("Number of Texts"), pl.first("date").dt.date().alias("Oldest Text"), pl.last("date").dt.date().alias("Newest Text"))
+        .sort("Number of Texts", *columns, descending=[True, *[False] * len(columns)])
     )

@@ -40,3 +40,7 @@ def filter_dates(
 def drop_reactions(messages: pl.DataFrame) -> pl.DataFrame:
     """Keep real messages only, dropping tapbacks and their removals."""
     return messages.filter(pl.col("associated_message_type") == "MESSAGE")
+
+def drop_unknown_contacts(messages: pl.DataFrame) -> pl.DataFrame:
+    """Remove messages from unknown contacts."""
+    return messages.filter(pl.col("name") != pl.lit("Unknown"))
