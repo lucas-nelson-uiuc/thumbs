@@ -3,6 +3,7 @@ from datetime import date
 
 import polars as pl
 
+from thumbs.enums import Message
 from thumbs.identifiers import clean_identifier
 
 
@@ -35,6 +36,19 @@ def filter_dates(
     if end is not None:
         messages = messages.filter(day <= end)
     return messages
+
+
+def filter_message_type(messages: pl.DataFrame, message_type: int | str | Message):
+    if isinstance(message_type, int):
+        message_type = next(
+            k for k, v in Message._member_map_.items() if v.value == message_type
+        )
+    elif isinstance(message_type, Message):
+        message_type = next(
+            k for k, v in Message.__members__.items() if v == message_type
+        )
+
+    return messages.filter(pl.col("associated_message_type") == pl.lit(message_type))
 
 
 def drop_reactions(messages: pl.DataFrame) -> pl.DataFrame:

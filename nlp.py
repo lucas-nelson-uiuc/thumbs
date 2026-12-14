@@ -27,7 +27,7 @@ def _():
     from thumbs.plot import plot_by, plot_timeline
 
     alt.data_transformers.disable_max_rows()
-    return drop_unknown_contacts, filter_contact, load_messages, nltk, pl
+    return drop_unknown_contacts, filter_contact, load_messages
 
 
 @app.cell
@@ -52,49 +52,18 @@ def _(HANDLE, filter_contact, messages):
 
 
 @app.cell
-def _(data, nltk, pl):
-    import functools
-    import re
-    import string
-
-    from nltk.stem import WordNetLemmatizer
-    from nltk.tokenize import sent_tokenize, word_tokenize
-
-    from thumbs.nlp import get_stopwords
-
-    # nltk.download("punkt_tab")
-    lemmatizer = WordNetLemmatizer()
-    stopwords = get_stopwords()
-
-    def tokenize_and_lemmatize(text: str) -> list[str]:
-        return [lemmatizer.lemmatize(w) for w in word_tokenize(text)]
+def _(data):
+    from thumbs.nlp.process import fetch_words
+    from thumbs.frame.join import remove_stopwords
+    from thumbs.frame.text import replace_patterns
+    from thumbs.nlp.something import get_words, get_phrases
 
     words = (
-        data.filter(pl.col("associated_message_type") == "MESSAGE")
-        .select(
-            "handle",
-            "name",
-            "sender",
-            "date",
-            # pl.col("text")
-            # .map_elements(sent_tokenize, return_dtype=pl.List(pl.String))
-            # .alias("sentence"),
-            pl.col("text")
-            .str.to_lowercase()
-            .str.replace_all(r"[^\w\s]", "")
-            .map_elements(
-                tokenize_and_lemmatize, return_dtype=pl.List(pl.String)
-            )
-            .alias("word"),
-        )
-        .explode("word")
-        .join(pl.DataFrame({"word": list(stopwords)}), on="word", how="anti")
-        .select("word")
-        .to_series()
-        .to_list()
+        data.pipe(replace_patterns)
+        .pipe(fetch_words)
+        .pipe(remove_stopwords, column="word")
     )
-    text = nltk.Text(words)
-    text.collocations()
+    get_phrases(words=get_words(words))
 
 
 if __name__ == "__main__":
